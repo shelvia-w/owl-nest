@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import VocabCard from "@/components/VocabCard";
 import EmptyState from "@/components/EmptyState";
 import type { VocabEntry } from "@/lib/types";
-import { getEntries, updateEntry } from "@/lib/localStorage";
+import { getEntries, updateEntry, loadEntriesFromSupabase } from "@/lib/localStorage";
 
 export default function SavedPage() {
   const [entries, setEntries] = useState<VocabEntry[]>([]);
@@ -16,6 +16,9 @@ export default function SavedPage() {
 
   useEffect(() => {
     loadEntries();
+    loadEntriesFromSupabase().then((loaded) => {
+      setEntries(loaded.filter((e) => e.bookmarked));
+    });
     window.addEventListener("focus", loadEntries);
     return () => window.removeEventListener("focus", loadEntries);
   }, [loadEntries]);

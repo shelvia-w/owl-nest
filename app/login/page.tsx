@@ -48,9 +48,9 @@ export default function LoginPage() {
           <Image
             src="/assets/logo-mark.png"
             alt="Owl Nest"
-            width={56}
-            height={56}
-            className="object-contain mb-3"
+            width={152}
+            height={152}
+            className="object-contain mb-1"
             priority
           />
           <h1 className="text-[#6b4f3a] text-2xl font-bold tracking-tight">Owl Nest</h1>

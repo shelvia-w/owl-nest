@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import VocabCard from "@/components/VocabCard";
 import EmptyState from "@/components/EmptyState";
 import type { VocabEntry, FilterType } from "@/lib/types";
-import { getEntries, updateEntry, deleteEntry } from "@/lib/localStorage";
+import { getEntries, updateEntry, deleteEntry, loadEntriesFromSupabase } from "@/lib/localStorage";
 
 const FILTER_OPTIONS: { value: FilterType; label: string }[] = [
   { value: "all", label: "All" },
@@ -25,6 +25,7 @@ export default function HistoryPage() {
 
   useEffect(() => {
     loadEntries();
+    loadEntriesFromSupabase().then(setEntries);
     window.addEventListener("focus", loadEntries);
     return () => window.removeEventListener("focus", loadEntries);
   }, [loadEntries]);

@@ -33,6 +33,33 @@ function toSupabaseRow(entry: VocabEntry, userId: string) {
   };
 }
 
+function fromSupabaseRow(row: Record<string, unknown>): VocabEntry {
+  return {
+    id: String(row.id),
+    user_id: typeof row.user_id === "string" ? row.user_id : undefined,
+    term: String(row.term ?? ""),
+    type: row.type === "expression" ? "expression" : "word",
+    simple_meaning: String(row.simple_meaning ?? ""),
+    context_explanation: String(row.context_explanation ?? ""),
+    example_sentence: String(row.example_sentence ?? ""),
+    tone: String(row.tone ?? ""),
+    similar_expressions: Array.isArray(row.similar_expressions)
+      ? row.similar_expressions.map(String)
+      : [],
+    memory_tip: String(row.memory_tip ?? ""),
+    raw_ai_response:
+      row.raw_ai_response && typeof row.raw_ai_response === "object"
+        ? (row.raw_ai_response as Record<string, unknown>)
+        : undefined,
+    bookmarked: Boolean(row.bookmarked),
+    known_count: Number(row.known_count ?? 0),
+    review_again_count: Number(row.review_again_count ?? 0),
+    last_reviewed_at: typeof row.last_reviewed_at === "string" ? row.last_reviewed_at : undefined,
+    created_at: String(row.created_at ?? new Date().toISOString()),
+    updated_at: String(row.updated_at ?? new Date().toISOString()),
+  };
+}
+
 async function syncEntryToSupabase(entry: VocabEntry): Promise<void> {
   const userId = await getUserId();
   if (!userId || !supabase) return;
@@ -108,4 +135,24 @@ export function syncLocalEntriesToSupabase(): void {
   entries.forEach((entry) => {
     void syncEntryToSupabase(entry);
   });
+}
+
+export async function loadEntriesFromSupabase(): Promise<VocabEntry[]> {
+  const userId = await getUserId();
+  if (!userId || !supabase) return getEntries();
+
+  const { data, error } = await supabase
+    .from("vocab_entries")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Failed to load vocab entries from Supabase:", error);
+    return getEntries();
+  }
+
+  const entries = (data ?? []).map((row) => fromSupabaseRow(row));
+  localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries));
+  return entries;
 }
