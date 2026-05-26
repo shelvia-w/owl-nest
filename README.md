@@ -6,35 +6,20 @@ Owl Nest is a cozy, mobile-first vocabulary companion for saving words and expre
 
 ## Functionalities
 
-Sign in with Supabase authentication.
+1. **Look up words and expressions**  
+   Get simple, reader-friendly explanations with meaning, context, examples, tone, similar expressions, and memory tips.
 
-Look up words and expressions from the Lookup screen.
+2. **Save vocabulary automatically**  
+   Every lookup is saved to your personal history, with manual save available if AI lookup fails.
 
-Generate simple, reader-friendly explanations with Gemini.
+3. **Browse and search your vocabulary**  
+   View saved entries, search by term or meaning, and filter by words, expressions, or bookmarked items.
 
-Save looked-up words automatically to your history.
+4. **Bookmark favorite entries**  
+   Mark important words or expressions so you can revisit them easily.
 
-Bookmark favorite words and expressions.
-
-Browse all saved vocabulary in the History screen.
-
-Filter History by all entries, words, expressions, or bookmarked items.
-
-Search saved vocabulary by term or meaning.
-
-Open a word or expression in ChatGPT when Gemini is unavailable.
-
-Save a word manually when the AI lookup cannot complete.
-
-View saved explanations with meaning, context, example sentence, tone, similar expressions, and memory tip.
-
-Sync vocabulary entries with Supabase when signed in.
-
-Keep a local copy of entries for a fast mobile experience.
-
-Use the app as a mobile-friendly PWA with bottom navigation.
-
-View cute empty, loading, and saved states.
+5. **Sync across devices**  
+   Sign in with Supabase to sync entries online while keeping a local copy for a fast mobile PWA experience.
 
 ## Using This Code
 
@@ -42,15 +27,11 @@ Owl Nest is shared as a personal project and reference implementation. You are w
 
 If you want to run the project locally:
 
-Install dependencies with `npm install`.
-
-Create a `.env.local` file with your own Supabase and Gemini values.
-
-Run the Supabase schema in `supabase/schema.sql` in your own Supabase project.
-
-Start the development server with `npm run dev`.
-
-Open the local Next.js URL shown in your terminal.
+1. Install dependencies with `npm install`.
+2. Create a `.env.local` file with your own Supabase and Gemini values.
+3. Run the Supabase schema in `supabase/schema.sql` in your own Supabase project.
+4. Start the development server with `npm run dev`.
+5. Open the local Next.js URL shown in your terminal.
 
 Required environment variables:
 
