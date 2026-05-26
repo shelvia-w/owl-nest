@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-cream: #faf7f2;
+  --color-cream-dark: #f0ebe0;
+  --color-sage: #7c9a7e;
+  --color-sage-light: #a8c4aa;
+  --color-sage-dark: #5a7a5c;
+  --color-brown: #6b4f3a;
+  --color-brown-light: #9b7560;
+  --color-taupe: #c4b5a0;
+  --color-taupe-light: #e8dfd0;
+  --color-warm-white: #fefcf9;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  background-color: #faf7f2;
+}
+
+body {
+  background-color: #faf7f2;
+  color: #6b4f3a;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior: none;
+}
+
+/* Safe area support for iPhone */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Smooth scrolling */
+.scroll-smooth {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Card shadow */
+.card-shadow {
+  box-shadow: 0 2px 12px rgba(107, 79, 58, 0.08), 0 1px 3px rgba(107, 79, 58, 0.06);
+}
+
+/* Subtle focus ring */
+input:focus, textarea:focus, button:focus-visible {
+  outline: 2px solid #7c9a7e;
+  outline-offset: 2px;
+}
+
+.lookup-textarea:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.login-input:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Flashcard flip animation */
+.perspective {
+  perspective: 1000px;
+}
+
+.card-flip {
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.card-flip.flipped {
+  transform: rotateY(180deg);
+}
+
+.card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-back {
+  transform: rotateY(180deg);
+}
+
+/* Gentle pulse animation for loading */
+@keyframes gentle-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.animate-gentle-pulse {
+  animation: gentle-pulse 2s ease-in-out infinite;
+}
+
+/* Fade in animation */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out;
+}
