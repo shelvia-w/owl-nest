@@ -6,8 +6,8 @@ import AppHeader from "@/components/AppHeader";
 import LoadingOwl from "@/components/LoadingOwl";
 import ExplanationCard from "@/components/ExplanationCard";
 import type { VocabEntry, GeminiExplanation, ExplainResponse } from "@/lib/types";
-import { saveEntry, updateEntry, generateId } from "@/lib/localStorage";
-import { buildChatGPTUrl } from "@/lib/prompts";
+import { saveEntry, updateEntry, generateId, findEntryByTerm } from "@/lib/localStorage";
+import { buildChatGPTPrompt, buildChatGPTUrl } from "@/lib/prompts";
 
 function geminiToEntry(data: GeminiExplanation): VocabEntry {
   const now = new Date().toISOString();
@@ -30,6 +30,53 @@ function geminiToEntry(data: GeminiExplanation): VocabEntry {
   };
 }
 
+function extractJSON(text: string): string {
+  const cleaned = text
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/\u00A0/g, " ")
+    .trim();
+  const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch) return fenceMatch[1].replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start !== -1 && end !== -1) return cleaned.slice(start, end + 1).trim();
+  return cleaned;
+}
+
+function parsePastedJSON(text: string): unknown {
+  const extracted = extractJSON(text);
+
+  try {
+    return JSON.parse(extracted);
+  } catch {
+    const relaxed = extracted
+      .replace(/[\u201C\u201D]/g, "\"")
+      .replace(/,\s*([}\]])/g, "$1");
+    return JSON.parse(relaxed);
+  }
+}
+
+function isExplanation(value: unknown): value is GeminiExplanation {
+  if (!value || typeof value !== "object") return false;
+  const explanation = value as Record<string, unknown>;
+  return (
+    typeof explanation.term === "string" &&
+    (explanation.type === "word" || explanation.type === "expression") &&
+    typeof explanation.simpleMeaning === "string" &&
+    typeof explanation.contextExplanation === "string" &&
+    typeof explanation.exampleSentence === "string" &&
+    typeof explanation.tone === "string" &&
+    (
+      explanation.similarExpressions === undefined ||
+      (
+        Array.isArray(explanation.similarExpressions) &&
+        explanation.similarExpressions.every((item) => typeof item === "string")
+      )
+    ) &&
+    typeof explanation.memoryTip === "string"
+  );
+}
+
 export default function LookupPage() {
   const [term, setTerm] = useState("");
   const [loading, setLoading] = useState(false);
@@ -37,6 +84,9 @@ export default function LookupPage() {
   const [error, setError] = useState<string | null>(null);
   const [rateLimited, setRateLimited] = useState(false);
   const [savedManually, setSavedManually] = useState(false);
+  const [foundInHistory, setFoundInHistory] = useState(false);
+  const [chatGptJson, setChatGptJson] = useState("");
+  const [chatGptError, setChatGptError] = useState<string | null>(null);
   const [showHappyOwl, setShowHappyOwl] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -55,9 +105,21 @@ export default function LookupPage() {
     setRateLimited(false);
     setEntry(null);
     setSavedManually(false);
+    setFoundInHistory(false);
+    setChatGptError(null);
     setShowHappyOwl(false);
 
     try {
+      const existingEntry = findEntryByTerm(term);
+      if (existingEntry) {
+        setEntry(existingEntry);
+        setFoundInHistory(true);
+        setTimeout(() => {
+          resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 100);
+        return;
+      }
+
       const res = await fetch("/api/explain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -97,6 +159,19 @@ export default function LookupPage() {
 
   function handleSaveManually() {
     if (!term.trim()) return;
+    const existingEntry = findEntryByTerm(term);
+    if (existingEntry) {
+      setEntry(existingEntry);
+      setFoundInHistory(true);
+      setSavedManually(false);
+      setError(null);
+      setRateLimited(false);
+      setTimeout(() => {
+        resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 100);
+      return;
+    }
+
     const now = new Date().toISOString();
     const stub: VocabEntry = {
       id: generateId(),
@@ -116,6 +191,39 @@ export default function LookupPage() {
     };
     saveEntry(stub);
     setSavedManually(true);
+    setFoundInHistory(false);
+  }
+
+  function handleUsePastedExplanation() {
+    setChatGptError(null);
+    if (!chatGptJson.trim()) {
+      setChatGptError("Paste the JSON from ChatGPT first.");
+      return;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = parsePastedJSON(chatGptJson);
+    } catch {
+      setChatGptError("That does not look like valid JSON yet. Try copying ChatGPT's full JSON response.");
+      return;
+    }
+
+    if (!isExplanation(parsed)) {
+      setChatGptError("The pasted result is missing something Owl Nest needs. Ask ChatGPT to return the exact JSON schema.");
+      return;
+    }
+
+    const newEntry = geminiToEntry(parsed);
+    setEntry(newEntry);
+    saveEntry(newEntry);
+    setError(null);
+    setRateLimited(false);
+    setSavedManually(false);
+    setFoundInHistory(false);
+    setTimeout(() => {
+      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 100);
   }
 
   return (
@@ -142,7 +250,14 @@ export default function LookupPage() {
           <div className="flex items-center justify-between px-3 pb-3 gap-2">
             {term.trim() && (
               <button
-                onClick={() => { setTerm(""); setEntry(null); setError(null); }}
+                onClick={() => {
+                  setTerm("");
+                  setEntry(null);
+                  setError(null);
+                  setChatGptJson("");
+                  setChatGptError(null);
+                  setFoundInHistory(false);
+                }}
                 className="text-[#c4b5a0] text-xs px-2 py-1 rounded-lg hover:text-[#9b7560] transition-colors"
               >
                 Clear
@@ -160,20 +275,47 @@ export default function LookupPage() {
         </div>
 
         {term.trim() && !loading && (
-          <div className="mt-2 flex justify-end">
-            <a
-              href={buildChatGPTUrl(term.trim())}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#c4b5a0] text-xs flex items-center gap-1 hover:text-[#9b7560] transition-colors py-1 px-1"
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
-              Open in ChatGPT
-            </a>
+          <div className="mt-4 rounded-2xl border border-[#e8dfd0] bg-[#fefcf9] p-4 card-shadow">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[#6b4f3a] text-sm font-semibold">Prefer ChatGPT?</h2>
+                <p className="text-[#c4b5a0] text-xs leading-relaxed mt-1">
+                  Copy this prompt, paste it into ChatGPT, then paste the JSON result back here.
+                </p>
+              </div>
+              <a
+                href={buildChatGPTUrl(term.trim())}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 text-[#9b7560] text-xs font-medium px-2 py-1 rounded-lg hover:bg-[#f0ebe0] transition-colors"
+              >
+                Open
+              </a>
+            </div>
+
+            <textarea
+              value={chatGptJson}
+              onChange={(event) => {
+                setChatGptJson(event.target.value);
+                setChatGptError(null);
+              }}
+              placeholder="Paste ChatGPT's JSON here..."
+              className="mt-3 min-h-32 w-full rounded-xl border border-[#e8dfd0] bg-[#f7f3ed] px-3.5 py-3 text-sm leading-relaxed text-[#6b4f3a] placeholder-[#c4b5a0] resize-y focus:outline-none focus:ring-2 focus:ring-[#d4e8d5]"
+            />
+
+            {chatGptError && (
+              <p className="mt-2 text-[#9b7560] text-xs leading-relaxed">{chatGptError}</p>
+            )}
+
+            <div className="mt-3 flex justify-end">
+              <button
+                onClick={handleUsePastedExplanation}
+                disabled={!chatGptJson.trim()}
+                className="bg-[#7c9a7e] disabled:bg-[#c4b5a0] text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition-all duration-150 active:scale-95 disabled:cursor-not-allowed"
+              >
+                Use pasted explanation
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -238,6 +380,11 @@ export default function LookupPage() {
       {/* Result */}
       {entry && !loading && (
         <div ref={resultRef} className="px-5 mt-5 animate-fade-in">
+          {foundInHistory && (
+            <div className="mb-3 rounded-xl border border-[#d4e8d5] bg-[#edf4ee] px-3.5 py-2">
+              <p className="text-[#5a7a5c] text-xs font-medium">Already in your history.</p>
+            </div>
+          )}
           <ExplanationCard entry={entry} onBookmarkToggle={handleBookmarkToggle} />
         </div>
       )}

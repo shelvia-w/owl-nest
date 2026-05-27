@@ -15,20 +15,41 @@ Return only valid JSON:
   "memoryTip": string
 }
 
-Keep it warm, clear, concise, and not academic.`;
+Rules:
+- Return JSON only. Do not add markdown, code fences, or commentary.
+- Use normal JSON double quotes for every key and string value.
+- Do not use quotation marks inside any string value.
+- When referring to the vocabulary item inside a value, write it plainly without quotes.
+- Bad: "Use "inept" when someone lacks skill."
+- Good: "Use inept when someone lacks skill."
+- Keep it warm, clear, concise, and not academic.`;
 }
 
 export function buildChatGPTPrompt(term: string): string {
-  return `Explain this word or expression simply:
+  return `Explain this vocabulary item simply for a reader.
 
-"${term}"
+Text: "${term}"
 
-Give:
-1. Simple meaning
-2. Example sentence
-3. Tone
-4. Similar words or expressions
-5. A short memory tip`;
+Return only valid JSON:
+{
+  "term": string,
+  "type": "word" | "expression",
+  "simpleMeaning": string,
+  "contextExplanation": string,
+  "exampleSentence": string,
+  "tone": string,
+  "similarExpressions": string[],
+  "memoryTip": string
+}
+
+Rules:
+- Return JSON only. Do not add markdown, code fences, or commentary.
+- Use normal JSON double quotes for every key and string value.
+- Do not use quotation marks inside any string value.
+- When referring to the vocabulary item inside a value, write it plainly without quotes.
+- Bad: "Use "inept" when someone lacks skill."
+- Good: "Use inept when someone lacks skill."
+- Keep it warm, clear, concise, and not academic.`;
 }
 
 export function buildChatGPTUrl(term: string): string {

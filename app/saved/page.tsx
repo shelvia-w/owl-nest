@@ -48,7 +48,6 @@ export default function SavedPage() {
             imageAlt="No saved words yet"
             imageSize={190}
             imageLoading="eager"
-            messageOffsetClassName="-mt-8"
             message="No saved words yet."
             submessage="Bookmark little treasures as you read."
           />

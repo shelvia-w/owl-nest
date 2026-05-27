@@ -20,7 +20,7 @@ export default function EmptyState({
   imageAlt,
   imageSize = 140,
   imageLoading = "lazy",
-  messageOffsetClassName = "-mt-3",
+  messageOffsetClassName = "mt-4",
 }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center py-14 px-6 text-center">

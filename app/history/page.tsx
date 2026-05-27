@@ -122,7 +122,13 @@ export default function HistoryPage() {
               submessage="Start collecting little discoveries as you read."
             />
           ) : (
-            <EmptyState message="No matches found." submessage="Try a different search or filter." />
+            <EmptyState
+              imageSrc="/assets/empty-history.png"
+              imageAlt="No matches found"
+              imageSize={130}
+              message="No matches found."
+              submessage="Try a different search or filter."
+            />
           )
         ) : (
           filtered.map((entry) => (

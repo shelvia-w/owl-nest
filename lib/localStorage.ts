@@ -4,6 +4,7 @@ import type { VocabEntry } from "./types";
 import { supabase } from "./supabaseClient";
 
 const ENTRIES_KEY = "owl_nest_entries";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 async function getUserId(): Promise<string | null> {
   if (!supabase) return null;
@@ -60,13 +61,36 @@ function fromSupabaseRow(row: Record<string, unknown>): VocabEntry {
   };
 }
 
+function isUuid(value: string): boolean {
+  return UUID_RE.test(value);
+}
+
+function createFallbackUuid(): string {
+  return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (char) => {
+    const random = crypto.getRandomValues(new Uint8Array(1))[0];
+    return (Number(char) ^ (random & (15 >> (Number(char) / 4)))).toString(16);
+  });
+}
+
+function ensureUuid(value?: string): string {
+  if (value && isUuid(value)) return value;
+  return generateId();
+}
+
+function normalizeEntryId(entry: VocabEntry): VocabEntry {
+  const id = ensureUuid(entry.id);
+  return id === entry.id ? entry : { ...entry, id, updated_at: new Date().toISOString() };
+}
+
 async function syncEntryToSupabase(entry: VocabEntry): Promise<void> {
   const userId = await getUserId();
   if (!userId || !supabase) return;
 
+  const syncableEntry = normalizeEntryId(entry);
+
   const { error } = await supabase
     .from("vocab_entries")
-    .upsert(toSupabaseRow(entry, userId));
+    .upsert(toSupabaseRow(syncableEntry, userId));
 
   if (error) {
     console.error("Failed to sync vocab entry to Supabase:", error);
@@ -75,7 +99,7 @@ async function syncEntryToSupabase(entry: VocabEntry): Promise<void> {
 
 async function deleteEntryFromSupabase(id: string): Promise<void> {
   const userId = await getUserId();
-  if (!userId || !supabase) return;
+  if (!userId || !supabase || !isUuid(id)) return;
 
   const { error } = await supabase
     .from("vocab_entries")
@@ -92,22 +116,38 @@ export function getEntries(): VocabEntry[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(ENTRIES_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const entries = raw ? JSON.parse(raw) as VocabEntry[] : [];
+    const normalizedEntries = entries.map(normalizeEntryId);
+    if (normalizedEntries.some((entry, index) => entry.id !== entries[index]?.id)) {
+      localStorage.setItem(ENTRIES_KEY, JSON.stringify(normalizedEntries));
+    }
+    return normalizedEntries;
   } catch {
     return [];
   }
 }
 
+function normalizeTerm(term: string): string {
+  return term.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function findEntryByTerm(term: string): VocabEntry | null {
+  const normalized = normalizeTerm(term);
+  if (!normalized) return null;
+  return getEntries().find((entry) => normalizeTerm(entry.term) === normalized) ?? null;
+}
+
 export function saveEntry(entry: VocabEntry): void {
+  const normalizedEntry = normalizeEntryId(entry);
   const entries = getEntries();
-  const idx = entries.findIndex((e) => e.id === entry.id);
+  const idx = entries.findIndex((e) => e.id === normalizedEntry.id);
   if (idx >= 0) {
-    entries[idx] = entry;
+    entries[idx] = normalizedEntry;
   } else {
-    entries.unshift(entry);
+    entries.unshift(normalizedEntry);
   }
   localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries));
-  void syncEntryToSupabase(entry);
+  void syncEntryToSupabase(normalizedEntry);
 }
 
 export function deleteEntry(id: string): void {
@@ -120,14 +160,14 @@ export function updateEntry(id: string, updates: Partial<VocabEntry>): VocabEntr
   const entries = getEntries();
   const idx = entries.findIndex((e) => e.id === id);
   if (idx < 0) return null;
-  entries[idx] = { ...entries[idx], ...updates, updated_at: new Date().toISOString() };
+  entries[idx] = normalizeEntryId({ ...entries[idx], ...updates, updated_at: new Date().toISOString() });
   localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries));
   void syncEntryToSupabase(entries[idx]);
   return entries[idx];
 }
 
 export function generateId(): string {
-  return crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+  return crypto.randomUUID ? crypto.randomUUID() : createFallbackUuid();
 }
 
 export function syncLocalEntriesToSupabase(): void {
